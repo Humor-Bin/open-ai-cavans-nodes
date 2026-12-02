@@ -1,0 +1,72 @@
+{
+  "apiVersion": "yingce.plugin/v1",
+  "id": "mv-production-tools",
+  "name": "MV Production Tools",
+  "version": "0.2.0",
+  "author": "影策团队",
+  "description": "歌曲分镜音频切分、视频真实尾帧、自动尾帧、视频成片合并与有序素材导出。",
+  "permissions": [
+    "canvas.read",
+    "canvas.write",
+    "media.read",
+    "asset.upload"
+  ],
+  "trusted": true,
+  "surfaces": [
+    "node"
+  ],
+  "contributes": {
+    "canvasNodes": [
+      {
+        "id": "mv-production-tools/audio-segments",
+        "label": "歌词分镜切分",
+        "defaultTitle": "歌词分镜切分",
+        "defaultSize": {
+          "width": 420,
+          "height": 340
+        },
+        "schema": {},
+        "renderer": "host",
+        "acceptsInputKind": [
+          "audio",
+          "text"
+        ],
+        "maxInputCount": 2,
+        "showOutputConnection": false
+      },
+      {
+        "id": "mv-production-tools/video-tail-frame",
+        "label": "视频尾帧",
+        "defaultTitle": "视频尾帧",
+        "defaultSize": {
+          "width": 360,
+          "height": 320
+        },
+        "schema": {},
+        "renderer": "host",
+        "acceptsInputKind": "video",
+        "maxInputCount": 1,
+        "resourceKind": "image",
+        "inputKind": "image"
+      },
+      {
+        "id": "mv-production-tools/video-merge",
+        "label": "MV 成片",
+        "defaultTitle": "MV 成片",
+        "defaultSize": {
+          "width": 460,
+          "height": 420
+        },
+        "schema": {},
+        "renderer": "host",
+        "acceptsInputKind": [
+          "video",
+          "audio"
+        ],
+        "maxInputCount": 13,
+        "showOutputConnection": false
+      }
+    ]
+  },
+  "documentation": "# MV Production Tools\n\n独立维护的影策 MV 生产节点插件源码。当前版本提供：\n\n- `歌词分镜切分`：LRC/SRT 优先，无歌词时按目标时长均分，输出可独立使用的音频片段节点；配合原声 H3 时建议设为 5–8 秒。\n- `视频尾帧`：上游视频生成成功后自动提取真实最后一帧，也可手动重新提取；保存为画布图片并可作为下一镜参考图或兼容模型的首帧。\n- `MV 成片`：按可调整顺序合并 2–12 个视频，可连接完整歌曲替换片段音轨，并导出带顺序清单的本地 ZIP 素材包。\n\n这些节点属于受信任的内置扩展。当前部署版在浏览器内使用 Web Audio 和 FFmpeg WASM 完成切分、尾帧、视频拼接和素材打包，再通过现有资源上传接口落库，不接触第三方 API Key。服务端任务实现与 Whisper 路径保留在 `backend/`，供 migration 链兼容的部署后续启用。\n\n开发验证不执行付费或 GPU 模型生成。测试使用短 WAV、小型 MP4、FFmpeg 和纯函数歌词解析。\n\n文档：\n\n- [开发文档](docs/development.md)\n- [使用文档](docs/usage.md)\n- [验收清单](docs/acceptance.md)\n- [宿主适配层说明](docs/host-adapter.md)\n- 示例歌词：[LRC](docs/examples/example.lrc) / [SRT](docs/examples/example.srt)\n\n---\n\n# MV Production Tools Interface\n\n## Canvas Nodes\n\n### `mv-production-tools/audio-segments`\n\n- Inputs: one audio, optional one text file containing LRC/SRT.\n- Output: derived canvas audio nodes created by the host.\n- Current runtime: browser Web Audio slicing plus resource upload.\n- Optional backend task type: `mv_audio_segments`.\n- State key: `metadata.mvAudioSegments`.\n\n### `mv-production-tools/video-tail-frame`\n\n- Input: one video.\n- Output: one PNG image resource exposed as `resourceKind=image`.\n- Current runtime: browser FFmpeg WASM final-frame extraction plus resource upload.\n- Automatic extraction runs once per successful upstream video fingerprint.\n- Optional backend task type: `mv_video_tail_frame`.\n- State key: `metadata.mvTailFrame`.\n\n### `mv-production-tools/video-merge`\n\n- Inputs: 2–12 videos and one optional full-song audio.\n- Output: one derived canvas video node.\n- Current runtime: browser FFmpeg WASM concat with copy-first and re-encode fallback.\n- Full-song mode replaces segment audio with the connected complete song.\n- Export: ZIP containing numbered clips, optional full-song audio, and `素材顺序.json`.\n- State key: `metadata.mvVideoMerge`.\n\n## Local Task Results\n\nAudio segmentation:\n\n```json\n{\n  \"detectedLanguage\": \"zh\",\n  \"segments\": [\n    {\n      \"index\": 1,\n      \"startMs\": 0,\n      \"endMs\": 5000,\n      \"durationMs\": 5000,\n      \"text\": \"歌词\",\n      \"resourceId\": \"resource-id\",\n      \"storageKey\": \"resource:resource-id\",\n      \"mimeType\": \"audio/wav\"\n    }\n  ]\n}\n```\n\nTail frame:\n\n```json\n{\n  \"resourceId\": \"image-resource-id\",\n  \"storageKey\": \"resource:image-resource-id\",\n  \"mimeType\": \"image/png\",\n  \"width\": 960,\n  \"height\": 1728,\n  \"timestampMs\": 5000\n}\n```\n\n## Security\n\nThe production browser path reads connected canvas media inside the current page and uploads every derived result through the authenticated resource API. The optional backend tasks validate current-user ownership of every source resource, use no model credentials, and do not expose temporary filesystem paths in task results.\n\n<!-- YINGCE_MANIFEST_CONTRACT_START -->\n## Manifest 完整接口定义\n\n以下 JSON 与插件包内实际 `manifest.json` 逐字段一致，覆盖插件身份、权限、配置、鉴权、参数、校验、创建、Agent、查询、取消、结果下载、响应和 Agent 响应映射。`documentation` 字段的值就是当前完整文档；为避免文档在自身内部无限递归，JSON 中仅用等义占位文本表示正文。\n\n```json\n{\n  \"apiVersion\": \"yingce.plugin/v1\",\n  \"id\": \"mv-production-tools\",\n  \"name\": \"MV Production Tools\",\n  \"version\": \"0.2.0\",\n  \"author\": \"影策团队\",\n  \"description\": \"歌曲分镜音频切分、视频真实尾帧、自动尾帧、视频成片合并与有序素材导出。\",\n  \"permissions\": [\n    \"canvas.read\",\n    \"canvas.write\",\n    \"media.read\",\n    \"asset.upload\"\n  ],\n  \"trusted\": true,\n  \"surfaces\": [\n    \"node\"\n  ],\n  \"contributes\": {\n    \"canvasNodes\": [\n      {\n        \"id\": \"mv-production-tools/audio-segments\",\n        \"label\": \"歌词分镜切分\",\n        \"defaultTitle\": \"歌词分镜切分\",\n        \"defaultSize\": {\n          \"width\": 420,\n          \"height\": 340\n        },\n        \"schema\": {},\n        \"renderer\": \"host\",\n        \"acceptsInputKind\": [\n          \"audio\",\n          \"text\"\n        ],\n        \"maxInputCount\": 2,\n        \"showOutputConnection\": false\n      },\n      {\n        \"id\": \"mv-production-tools/video-tail-frame\",\n        \"label\": \"视频尾帧\",\n        \"defaultTitle\": \"视频尾帧\",\n        \"defaultSize\": {\n          \"width\": 360,\n          \"height\": 320\n        },\n        \"schema\": {},\n        \"renderer\": \"host\",\n        \"acceptsInputKind\": \"video\",\n        \"maxInputCount\": 1,\n        \"resourceKind\": \"image\",\n        \"inputKind\": \"image\"\n      },\n      {\n        \"id\": \"mv-production-tools/video-merge\",\n        \"label\": \"MV 成片\",\n        \"defaultTitle\": \"MV 成片\",\n        \"defaultSize\": {\n          \"width\": 460,\n          \"height\": 420\n        },\n        \"schema\": {},\n        \"renderer\": \"host\",\n        \"acceptsInputKind\": [\n          \"video\",\n          \"audio\"\n        ],\n        \"maxInputCount\": 13,\n        \"showOutputConnection\": false\n      }\n    ]\n  },\n  \"documentation\": \"<当前插件的完整 documentation，由 README.md 与 docs/interface.md 拼接而成；为避免 JSON 递归，此处不重复展开正文。>\"\n}\n```\n<!-- YINGCE_MANIFEST_CONTRACT_END -->\n"
+}
