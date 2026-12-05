@@ -1,0 +1,13 @@
+{
+  "name": "ComfyUI-H3-Multishot",
+  "repository": "https://github.com/jlucasmcrell/ComfyUI-H3-Multishot.git",
+  "commit": "d7d197709fc93c1afb125e3db1dfd4ac0ae28c60",
+  "version": "2.7.2",
+  "license": "MIT",
+  "installPath": "custom_nodes/ComfyUI-H3-Multishot",
+  "managedAs": "external-pinned-dependency",
+  "usedBy": [
+    "h3-mv-audio-spine-multishot"
+  ],
+  "notes": "External node pack. Do not copy or modify in this repository; install with the pinned commit and verify the ComfyUI import log."
+}

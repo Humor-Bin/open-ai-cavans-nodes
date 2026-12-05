@@ -6,6 +6,12 @@
 - 视频尾帧与自动尾帧
 - MV 成片合并、完整歌曲音轨替换与有序素材导出
 
+## 外部节点依赖
+
+`external/comfyui-h3-multishot.lock.json` 固定了“全曲音频脊柱多镜 MV”工作流使用的
+第三方 ComfyUI 节点包。该节点独立于本仓库维护，安装时应使用 lock 文件中的来源、
+commit 和许可证校验，不要复制到 `mv-production-tools/`。
+
 ## 目录
 
 ```text
