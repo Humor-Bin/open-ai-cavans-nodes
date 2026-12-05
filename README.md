@@ -5,6 +5,7 @@
 - 歌词分镜切分
 - 视频尾帧与自动尾帧
 - MV 成片合并、完整歌曲音轨替换与有序素材导出
+- 长视频分块补帧、超分及组合后处理
 
 ## 外部节点依赖
 
@@ -17,6 +18,7 @@ commit 和许可证校验，不要复制到 `mv-production-tools/`。
 ```text
 plugin-packages/mv-production-tools/         插件 Manifest、后端算法、文档与测试
 plugin-packages/mv-production-tools.yingce-plugin  可分发发行包
+plugin-packages/mv-long-video-postprocess/   独立 ComfyUI 长视频后处理节点
 host-adapter/src/extensions/mv-production-tools/    影策 Web 宿主渲染适配层
 host-adapter/tests/                                 宿主适配层专项测试
 docs/superpowers/                                   设计与实施计划
@@ -31,6 +33,8 @@ docs/superpowers/                                   设计与实施计划
 ```bash
 sh plugin-packages/mv-production-tools/scripts/test.sh
 cd plugin-packages/mv-production-tools/backend && go test ./...
+PYTHONPATH=plugin-packages/mv-long-video-postprocess \
+  python3 -m unittest discover -s plugin-packages/mv-long-video-postprocess/tests -v
 ```
 
 宿主适配测试在 `open-ai-cavans` 完整工作区中运行：
